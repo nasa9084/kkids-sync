@@ -2,7 +2,7 @@
 <p class="note">全{{len .Books}}巻・{{.OnShelfCount}}巻が本棚に</p>
 <div class="actions">
   {{if .Missing}}
-  <form method="post" action="/series/{{.SeriesID}}/shelf-all">
+  <form method="post" action="/series/{{.SeriesID}}/shelf-all" onsubmit="return confirm('このシリーズの{{.Missing}}冊を全部本棚に入れますか？')">
     <button class="wide-btn" type="submit" style="width:100%">このシリーズを全部本棚に入れる(あと{{.Missing}}冊)</button>
   </form>
   {{end}}
