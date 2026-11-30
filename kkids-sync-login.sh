@@ -7,7 +7,9 @@ STATE=${STATE:-/data/storage-state.json}
 DISPLAY=:99
 export DISPLAY
 
-pass=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
+# VNC uses only the first eight characters of a password: make all eight
+# random (48 bits) rather than eight hex digits (32 bits).
+pass=$(head -c 6 /dev/urandom | base64 | tr '+/' '-_')
 mkdir -p "$HOME/.vnc"
 x11vnc -storepasswd "$pass" "$HOME/.vnc/passwd" >/dev/null 2>&1
 echo "VNC password: $pass"

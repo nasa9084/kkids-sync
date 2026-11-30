@@ -61,7 +61,10 @@ type Options struct {
 	// waiting for, and nothing else. ReadOnly still blocks every other
 	// state-changing request to the dashboard.
 	AllowExpectedWrites bool
-	Logger              *slog.Logger
+	// SignIn lets the page write to Amazon outside the dashboard, which
+	// signing in needs. Only Login sessions set it.
+	SignIn bool
+	Logger *slog.Logger
 }
 
 // Session is one browser with the owner's Amazon session loaded.
@@ -107,7 +110,7 @@ func Open(opts Options) (*Session, error) {
 		s.Close()
 		return nil, fmt.Errorf("new context: %w", err)
 	}
-	policy := guard.Policy{ReadOnly: opts.ReadOnly}
+	policy := guard.Policy{ReadOnly: opts.ReadOnly, AllowAccountWrites: opts.SignIn}
 	if err := s.ctx.Route("**/*", func(route playwright.Route) {
 		req := route.Request()
 		if opts.AllowExpectedWrites && req.Method() == "POST" && req.URL() != "" && pathOf(req.URL()) == writePath && hostOf(req.URL()) == dashboardHost {

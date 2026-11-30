@@ -69,7 +69,7 @@ func (u *UI) AdminRoutes(mux *http.ServeMux, db AdminStore) {
 	a := &admin{ui: u, db: db}
 	guard := func(h http.HandlerFunc) http.Handler {
 		return auth.RequireAdmin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method == http.MethodPost && !sameOrigin(r) {
+			if r.Method != http.MethodGet && !sameOrigin(r) {
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}

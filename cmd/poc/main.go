@@ -73,7 +73,7 @@ func main() {
 func run(mode, dir, start string, allowWrites, snapshots bool) error {
 	statePath := filepath.Join(dir, "storage-state.json")
 	stamp := time.Now().Format("20060102-150405")
-	policy := guard.Policy{ReadOnly: mode == "inspect" && !allowWrites}
+	policy := guard.Policy{ReadOnly: mode == "inspect" && !allowWrites, AllowAccountWrites: true}
 	if allowWrites {
 		log.Printf("WRITES ALLOWED: toggles in the dashboard take effect")
 	}

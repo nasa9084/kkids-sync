@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} - ほんだな</title>
 <link rel="stylesheet" href="/static/style.css">
+<meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false}'>
 <script src="/static/htmx.min.js" defer></script>
+<script src="/static/app.js" defer></script>
 </head>
 <body hx-headers='{"X-Requested-By": "hondana"}'{{if and .Viewing (not .Acting)}} class="viewing-mode"{{end}}>
 {{if .Acting}}<div class="viewing acting">{{.Member.Name}}さんの代わりに操作しています(本棚の変更は{{.Member.Name}}さんの本棚に入ります)<a href="/admin/view-as/end">管理画面に戻る</a></div>{{else if .Viewing}}<div class="viewing">{{.Member.Name}}さんの画面を見ています(見るだけ・変更はできません)<a href="/admin/view-as/end">管理画面に戻る</a></div>{{end}}
@@ -51,7 +53,7 @@
   <div class="meta">
     <span class="name">{{short .Title}}</span>
     {{if .SeriesID}}<span class="sub"><a href="/series/{{.SeriesID}}">シリーズを見る</a>
-      <form method="post" action="/series/{{.SeriesID}}/shelf-all" class="inline-form" onsubmit="return confirm('「{{.SeriesName}}」を全部本棚に入れますか？')"><button type="submit" class="link-btn">全部入れる</button></form></span>{{end}}
+      <form method="post" action="/series/{{.SeriesID}}/shelf-all" class="inline-form" data-confirm="「{{.SeriesName}}」を全部本棚に入れますか？"><button type="submit" class="link-btn">全部入れる</button></form></span>{{end}}
     {{template "status" .}}
   </div>
   {{template "shelf-button" .}}

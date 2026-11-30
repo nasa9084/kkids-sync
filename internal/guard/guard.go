@@ -32,6 +32,12 @@ type Policy struct {
 	// except POSTs to endpoints whose names say they only read data.
 	// Sign-in still works, because sign-in lives on www.amazon.co.jp.
 	ReadOnly bool
+	// AllowAccountWrites lets state-changing requests reach Amazon hosts
+	// other than the parent dashboard. Only signing in needs it; syncing
+	// and applying never write anywhere but the dashboard, so for them a
+	// request that would (an account setting, a purchase flow under a path
+	// deniedPath does not know) is refused.
+	AllowAccountWrites bool
 }
 
 // navigationHosts are the hosts the browser may navigate to as a page.
@@ -80,8 +86,12 @@ func (p Policy) Check(rawURL, method string, isNavigation bool) (Decision, strin
 	if isNavigation && !hostIn(host, navigationHosts) {
 		return Block, "navigation outside allowlist"
 	}
-	if p.ReadOnly && mutatingMethods[strings.ToUpper(method)] && hostIn(host, parentHosts) && !readOnlyPost.MatchString(u.Path) {
+	mutating := mutatingMethods[strings.ToUpper(method)]
+	if p.ReadOnly && mutating && hostIn(host, parentHosts) && !readOnlyPost.MatchString(u.Path) {
 		return Block, "read-only mode"
+	}
+	if !p.AllowAccountWrites && mutating && isAmazonHost(host) && !hostIn(host, parentHosts) {
+		return Block, "write outside the dashboard"
 	}
 	return Allow, ""
 }

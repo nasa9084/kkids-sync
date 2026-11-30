@@ -135,7 +135,7 @@ func serve(ctx context.Context, log *slog.Logger, db *store.Store) error {
 
 	servers := []*http.Server{{
 		Addr:              listen,
-		Handler:           mux,
+		Handler:           webui.SecurityHeaders(mux),
 		ReadHeaderTimeout: 10 * time.Second,
 	}}
 	if token := os.Getenv("KKIDS_INTERNAL_TOKEN"); token != "" {
