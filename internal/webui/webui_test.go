@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -287,5 +289,83 @@ func TestAdminActAs(t *testing.T) {
 	// A forged act cookie value from a family member does nothing.
 	if rec := do(mom, "GET", "/shelf", map[string]string{"Cookie": viewAsCookie + "=2:act"}); strings.Contains(rec.Body.String(), "代わりに操作") {
 		t.Error("family member honoured the cookie")
+	}
+}
+
+func TestActingAdminCrossSitePost(t *testing.T) {
+	_, as := setup(t)
+	owner := as("owner@example.com")
+	cookie := viewAsCookie + "=1:act"
+	if rec := do(owner, "POST", "/series/1/shelf-all", map[string]string{"Cookie": cookie, "Origin": "https://evil.example"}); rec.Code != 403 {
+		t.Errorf("cross-site post while acting: %d", rec.Code)
+	}
+	if rec := do(owner, "POST", "/series/1/shelf-all", map[string]string{"Cookie": cookie}); rec.Code != 403 {
+		t.Errorf("post without Origin or X-Requested-By while acting: %d", rec.Code)
+	}
+	if rec := do(owner, "POST", "/series/1/shelf-all", map[string]string{"Cookie": cookie, "Origin": "http://example.com"}); rec.Code != 303 {
+		t.Errorf("same-origin post while acting: %d", rec.Code)
+	}
+}
+
+func TestCoverVisibility(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.AddMember(ctx, store.Member{Name: "母", Email: "mom@example.com", Role: store.RoleFamily, KidsProfileID: "P1"})
+	db.AddMember(ctx, store.Member{Name: "自分", Email: "owner@example.com", Role: store.RoleAdmin})
+	if _, err := db.ApplySnapshot(ctx, store.LibrarySnapshot{
+		Books:    []store.Book{{ASIN: "B000000001", Title: "見える本"}, {ASIN: "B000000002", Title: "見えない本"}},
+		Complete: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	setVisible(db, "B000000001")
+	dir := t.TempDir()
+	for _, a := range []string{"B000000001", "B000000002"} {
+		os.WriteFile(filepath.Join(dir, a+".jpg"), []byte("\xff\xd8\xff"), 0o600)
+	}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ui, err := New(db, dir, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	ui.Routes(mux)
+	as := func(email string) http.Handler { return auth.Middleware(auth.FixedEmail(email), db, log)(mux) }
+	mom, owner := as("mom@example.com"), as("owner@example.com")
+	if rec := do(mom, "GET", "/cover/B000000001", nil); rec.Code != 200 {
+		t.Errorf("visible cover: %d", rec.Code)
+	}
+	if rec := do(mom, "GET", "/cover/B000000002", nil); rec.Code != 404 {
+		t.Errorf("hidden cover for family: %d", rec.Code)
+	}
+	if rec := do(owner, "GET", "/cover/B000000002", nil); rec.Code != 200 {
+		t.Errorf("hidden cover for admin: %d", rec.Code)
+	}
+	if rec := do(owner, "GET", "/cover/B000000002", map[string]string{"Cookie": viewAsCookie + "=1"}); rec.Code != 404 {
+		t.Errorf("hidden cover for admin viewing as mom: %d", rec.Code)
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	_, as := setup(t)
+	rec := do(SecurityHeaders(as("mom@example.com")), "GET", "/shelf", nil)
+	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self'") || strings.Contains(csp, "unsafe") {
+		t.Errorf("CSP: %q", csp)
+	}
+	if rec.Header().Get("X-Frame-Options") != "DENY" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Errorf("headers: %v", rec.Header())
+	}
+	// No inline script or style left for the CSP to block.
+	for _, bad := range []string{"onsubmit=", "onclick=", "style="} {
+		if strings.Contains(rec.Body.String(), bad) {
+			t.Errorf("page has %s", bad)
+		}
+	}
+	if !strings.Contains(rec.Body.String(), `data-confirm="本棚の`) {
+		t.Error("clearing the shelf no longer asks")
 	}
 }

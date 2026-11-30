@@ -115,7 +115,24 @@ func (u *UI) Routes(mux *http.ServeMux) {
 	mux.Handle("POST /books/{asin}/shelf", family(u.shelfOne(true)))
 	mux.Handle("POST /books/{asin}/unshelf", family(u.shelfOne(false)))
 	// Covers are for anyone signed in, admins included.
-	mux.HandleFunc("GET /cover/{asin}", u.covers.serve)
+	mux.HandleFunc("GET /cover/{asin}", u.cover)
+}
+
+// contentSecurityPolicy allows only this site's own scripts, styles,
+// images and form targets, and no framing.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; " +
+	"connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+
+// SecurityHeaders adds the headers every response should carry.
+func SecurityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", contentSecurityPolicy)
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "same-origin")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // StaticHandler serves CSS and htmx. They need no login.
@@ -158,6 +175,10 @@ func (u *UI) familyOnly(next http.HandlerFunc) http.Handler {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
+		if r.Method != http.MethodGet && !sameOrigin(r) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
 		if m.Role != store.RoleFamily {
 			as, mode, ok := u.viewAs(r)
 			if !ok {
@@ -170,10 +191,6 @@ func (u *UI) familyOnly(next http.HandlerFunc) http.Handler {
 			}
 			ctx := context.WithValue(auth.WithMember(r.Context(), as), viewingKey{}, mode)
 			next(w, r.WithContext(ctx))
-			return
-		}
-		if r.Method == http.MethodPost && !sameOrigin(r) {
-			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
 		next(w, r)
@@ -497,6 +514,26 @@ func (u *UI) shelfOne(on bool) http.HandlerFunc {
 			u.log.Error("render card", "err", err)
 		}
 	}
+}
+
+// cover serves a book's cover to admins, and to family members (or an
+// admin looking through one) only for books they may see.
+func (u *UI) cover(w http.ResponseWriter, r *http.Request) {
+	m, ok := auth.MemberFrom(r.Context())
+	if !ok {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	if as, _, viewing := u.viewAs(r); m.Role == store.RoleAdmin && viewing {
+		m = as
+	}
+	if m.Role != store.RoleAdmin {
+		if _, err := u.db.BookFor(r.Context(), m.ID, r.PathValue("asin")); err != nil {
+			http.NotFound(w, r)
+			return
+		}
+	}
+	u.covers.serve(w, r)
 }
 
 // coverCache serves covers from disk, fetching each from Amazon's image CDN

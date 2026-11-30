@@ -128,7 +128,7 @@ func run(ctx context.Context, log *slog.Logger, client *internalapi.Client, stat
 }
 
 func login(ctx context.Context, log *slog.Logger, state string) (err error) {
-	s, err := amazon.Open(amazon.Options{StatePath: state, ReadOnly: true, Logger: log, Headless: headless})
+	s, err := amazon.Open(amazon.Options{StatePath: state, ReadOnly: true, SignIn: true, Logger: log, Headless: headless})
 	if err != nil {
 		return err
 	}

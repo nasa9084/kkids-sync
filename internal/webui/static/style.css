@@ -66,3 +66,4 @@ body.viewing-mode main button { pointer-events: none; opacity: .45; }
 a.series-card { text-decoration: none; color: inherit; }
 .series-card .chev { font-size: 28px; color: var(--quiet); align-self: center; padding: 0 4px; }
 .viewing.acting { background: #8A3B12; }
+.full { width: 100%; }
