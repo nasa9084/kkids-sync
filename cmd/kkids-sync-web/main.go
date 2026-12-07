@@ -5,6 +5,9 @@
 //	kkids-sync-web member add -name … -email …  register someone who may sign in
 //	kkids-sync-web member list
 //	kkids-sync-web bootstrap                    copy today's share state into selections (first run only)
+//	kkids-sync-web token issue -member-id N [-label …]  let a family member's AI agent read their shelf (/mcp)
+//	kkids-sync-web token list
+//	kkids-sync-web token revoke -id N
 //
 // Configuration comes from the environment:
 //
@@ -36,6 +39,7 @@ import (
 
 	"github.com/nasa9084/kkids-sync/internal/auth"
 	"github.com/nasa9084/kkids-sync/internal/internalapi"
+	"github.com/nasa9084/kkids-sync/internal/mcpserver"
 	"github.com/nasa9084/kkids-sync/internal/store"
 	"github.com/nasa9084/kkids-sync/internal/webui"
 )
@@ -49,7 +53,7 @@ func main() {
 }
 
 func usage() error {
-	return errors.New("usage: kkids-sync-web serve | member add -name NAME -email EMAIL [-role family|admin] [-kids-profile-name NAME | -kids-profile ID] | member list | bootstrap")
+	return errors.New("usage: kkids-sync-web serve | member add -name NAME -email EMAIL [-role family|admin] [-kids-profile-name NAME | -kids-profile ID] | member list | bootstrap | token issue -member-id N [-label LABEL] | token list | token revoke -id N")
 }
 
 func run(log *slog.Logger, args []string, out io.Writer) error {
@@ -75,6 +79,18 @@ func run(log *slog.Logger, args []string, out io.Writer) error {
 		}
 		fmt.Fprintf(out, "selected %d shared books for their members and made them visible\n", n)
 		return nil
+	case "token":
+		if len(args) < 2 {
+			return usage()
+		}
+		switch args[1] {
+		case "issue":
+			return tokenIssue(ctx, db, args[2:], out)
+		case "list":
+			return tokenList(ctx, db, out)
+		case "revoke":
+			return tokenRevoke(ctx, db, args[2:], out)
+		}
 	case "member":
 		if len(args) < 2 {
 			return usage()
@@ -123,6 +139,12 @@ func serve(ctx context.Context, log *slog.Logger, db *store.Store) error {
 	})
 
 	mux.Handle("GET /static/", webui.StaticHandler())
+
+	// A family member's own AI agent reads their shelf here with a token
+	// (token issue). It does not come through Cloudflare Access, which lets
+	// /mcp by; the token is checked on every request.
+	mcpserver.Version = webui.Version
+	mux.Handle("/mcp", mcpserver.Handler(db, log))
 
 	ui, err := webui.New(db, envOr("KKIDS_COVER_DIR", "covers"), log)
 	if err != nil {
@@ -266,4 +288,55 @@ func envOr(key, def string) string {
 		return v
 	}
 	return def
+}
+
+func tokenIssue(ctx context.Context, db *store.Store, args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("token issue", flag.ContinueOnError)
+	id := fs.Int64("member-id", 0, "family member ID from member list (required)")
+	label := fs.String("label", "", "what the token is for, e.g. muse")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *id == 0 {
+		return errors.New("-member-id is required (see member list)")
+	}
+	raw, err := db.IssueToken(ctx, *id, *label)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "token (shown only now; give it to the agent as \"Authorization: Bearer <token>\"):\n%s\n", raw)
+	return nil
+}
+
+func tokenList(ctx context.Context, db *store.Store, out io.Writer) error {
+	ts, err := db.Tokens(ctx)
+	if err != nil {
+		return err
+	}
+	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(tw, "ID\tMEMBER\tLABEL\tCREATED\tLAST USED")
+	for _, t := range ts {
+		used := "never"
+		if !t.LastUsedAt.IsZero() {
+			used = t.LastUsedAt.Local().Format("2006-01-02 15:04")
+		}
+		fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\n", t.ID, t.MemberName, t.Label, t.CreatedAt.Local().Format("2006-01-02 15:04"), used)
+	}
+	return tw.Flush()
+}
+
+func tokenRevoke(ctx context.Context, db *store.Store, args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("token revoke", flag.ContinueOnError)
+	id := fs.Int64("id", 0, "token ID from token list (required)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *id == 0 {
+		return errors.New("-id is required (see token list)")
+	}
+	if err := db.RevokeToken(ctx, *id); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "revoked token %d\n", *id)
+	return nil
 }
