@@ -44,6 +44,10 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if _, err := s.applyOrders(ctx, s.db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("apply series orders: %w", err)
+	}
 	return s, nil
 }
 

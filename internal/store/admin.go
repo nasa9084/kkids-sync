@@ -208,6 +208,9 @@ func (s *Store) SetBookSeries(ctx context.Context, asin, name string, index int)
 	if n, _ := r.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
+	if _, err := s.applyOrders(ctx, tx); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 

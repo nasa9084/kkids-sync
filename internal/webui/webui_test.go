@@ -369,3 +369,34 @@ func TestSecurityHeaders(t *testing.T) {
 		t.Error("clearing the shelf no longer asks")
 	}
 }
+
+func TestAdminSeriesOrder(t *testing.T) {
+	_, as := setup(t)
+	owner := as("owner@example.com")
+	post := map[string]string{"Origin": "http://example.com", "Content-Type": "application/x-www-form-urlencoded"}
+	if rec := do(owner, "GET", "/admin/series", nil); !strings.Contains(rec.Body.String(), "物語シリーズ") || !strings.Contains(rec.Body.String(), "巻の順番") {
+		t.Fatalf("orders not shown: %s", rec.Body.String())
+	}
+	rec := doBody(owner, "POST", "/admin/series/order", "series=港町ミステリー&lines=2%0D%0A1", post)
+	if rec.Code != 303 || !strings.Contains(rec.Header().Get("Location"), "ordered=") {
+		t.Fatalf("save: %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	body := do(as("mom@example.com"), "GET", "/series/1", nil).Body.String()
+	if i, j := strings.Index(body, "港町ミステリー 2"), strings.Index(body, "港町ミステリー 1"); i < 0 || j < 0 || i > j {
+		t.Errorf("volume 2 should come first now")
+	}
+	rec = doBody(owner, "POST", "/admin/series/order", "series=x&lines=%23a", post)
+	if !strings.Contains(rec.Header().Get("Location"), "order_error=") {
+		t.Errorf("bad line: %s", rec.Header().Get("Location"))
+	}
+}
+
+func doBody(h http.Handler, method, target, body string, hdr map[string]string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, target, strings.NewReader(body))
+	for k, v := range hdr {
+		req.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}

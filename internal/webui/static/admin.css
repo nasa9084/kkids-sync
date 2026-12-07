@@ -45,3 +45,7 @@ input.wide { min-width: 320px; font-family: ui-monospace, monospace; }
 .error { color: #A3261B; }
 code { font-family: ui-monospace, monospace; font-size: 13px; }
 .version { color: #4C5652; font-size: 12px; text-align: center; padding: 8px 0 0; }
+.order-form { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; max-width: 40em; }
+.order-form h3 { margin: 0; font-size: 14px; }
+.order-form textarea { font: inherit; padding: 6px 10px; border: 1px solid #C9CFCB; border-radius: 8px; }
+.order-form button { align-self: flex-start; }

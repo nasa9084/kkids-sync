@@ -35,6 +35,7 @@ type ShelfRow struct {
 const shelfRows = `
 	WITH x AS (
 		SELECT b.asin, b.title, COALESCE(sr.name, '') AS series, COALESCE(b.series_index, 0) AS idx,
+		       COALESCE(b.series_order, b.series_index, 0) AS ord,
 		       sel.asin IS NOT NULL AS selected,
 		       ss.asin IS NOT NULL AS shared,
 		       COALESCE(v.visible, sr.default_visible, ?) = 1 AS visible
@@ -49,7 +50,8 @@ const shelfRows = `
 	       CASE WHEN selected AND visible AND shared THEN 'shared'
 	            WHEN selected AND visible THEN 'add'
 	            WHEN shared THEN 'remove'
-	            ELSE 'held' END AS state
+	            ELSE 'held' END AS state,
+	       ord
 	FROM x`
 
 // ShelfSummaries counts the shelves of every family member.
@@ -115,7 +117,7 @@ func (s *Store) MemberShelf(ctx context.Context, memberID int64, state ShelfStat
 	rows, err := s.db.QueryContext(ctx, `SELECT * FROM (`+shelfRows+`)
 		WHERE (? = '' OR state = ?) AND (title LIKE ? ESCAPE '\' OR series LIKE ? ESCAPE '\')
 		ORDER BY CASE state WHEN 'add' THEN 0 WHEN 'remove' THEN 1 WHEN 'held' THEN 2 ELSE 3 END,
-		         series = '', series, idx, title
+		         series = '', series, ord, idx, title
 		LIMIT ? OFFSET ?`,
 		def, m.ID, m.KidsProfileID, string(state), string(state), likeArg(query), likeArg(query), limit+1, offset)
 	if err != nil {
@@ -125,7 +127,8 @@ func (s *Store) MemberShelf(ctx context.Context, memberID int64, state ShelfStat
 	var out []ShelfRow
 	for rows.Next() {
 		var r ShelfRow
-		if err := rows.Scan(&r.ASIN, &r.Title, &r.SeriesName, &r.SeriesIndex, &r.State); err != nil {
+		var ord int
+		if err := rows.Scan(&r.ASIN, &r.Title, &r.SeriesName, &r.SeriesIndex, &r.State, &ord); err != nil {
 			return nil, err
 		}
 		out = append(out, r)

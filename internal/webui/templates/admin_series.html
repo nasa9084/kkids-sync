@@ -57,4 +57,26 @@
   {{end}}
   {{end}}
 </section>
+
+<section class="panel" id="orders">
+  <h2>巻の順番</h2>
+  <p class="label">書名から順番がわからないシリーズや、番外編を巻の間に入れたいシリーズの並び順です。1行に1冊ずつ、上から読む順に書きます。行には書名の一部(全角・半角、空白、かっこの違いは無視。いくつか当てはまるときは長いほう)か、<code>#3</code> や <code>#1-9</code> のような自動判定の巻数を書けます。どの行にも当てはまらない本は最後に巻数順で並びます。表示される巻数は変わりません。行を全部消して保存すると、そのシリーズの順番は消えます。</p>
+  {{if .OrderSaved}}<p class="label"><strong>順番を保存し、{{.MovedCount}}冊の並びが変わりました。</strong></p>{{end}}
+  {{with .OrderError}}<p class="label error">{{.}}</p>{{end}}
+  {{range .Orders}}
+  <form method="post" action="/admin/series/order" class="order-form">
+    <input type="hidden" name="series" value="{{.Series}}">
+    <h3>{{.Series}}</h3>
+    <textarea name="lines" rows="6" aria-label="{{.Series}} の順番">{{range .Lines}}{{.}}
+{{end}}</textarea>
+    <button type="submit">保存</button>
+  </form>
+  {{end}}
+  <form method="post" action="/admin/series/order" class="order-form">
+    <h3>新しく順番を決める</h3>
+    <input name="series" placeholder="シリーズ名(上の表と同じ名前)" aria-label="シリーズ名" class="wide">
+    <textarea name="lines" rows="6" placeholder="#1-9&#10;番外編&#10;#10-15" aria-label="順番"></textarea>
+    <button type="submit">保存</button>
+  </form>
+</section>
 {{end}}
