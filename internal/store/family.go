@@ -92,7 +92,7 @@ func (s *Store) SearchBooks(ctx context.Context, memberID int64, query string, l
 
 // SeriesBooks lists the visible volumes of a series in order.
 func (s *Store) SeriesBooks(ctx context.Context, memberID, seriesID int64) ([]BookView, error) {
-	return s.queryBooks(ctx, memberID, `AND b.series_id = ? ORDER BY b.series_index, b.title`, seriesID)
+	return s.queryBooks(ctx, memberID, `AND b.series_id = ? ORDER BY COALESCE(b.series_order, b.series_index), b.series_index, b.title`, seriesID)
 }
 
 // ShelfBooks lists the member's shelf, most recently added first. It
@@ -240,7 +240,7 @@ func (s *Store) FamilySeries(ctx context.Context, memberID int64, query string, 
 		       (SELECT b2.asin FROM books b2 LEFT JOIN visibility v2 ON v2.asin = b2.asin
 		        WHERE b2.series_id = sr.id AND b2.removed_at IS NULL
 		          AND COALESCE(v2.visible, sr.default_visible, ?) = 1
-		        ORDER BY COALESCE(b2.series_index, 0), b2.title LIMIT 1)
+		        ORDER BY COALESCE(b2.series_order, b2.series_index, 0), b2.title LIMIT 1)
 		FROM books b
 		JOIN series sr ON sr.id = b.series_id
 		LEFT JOIN visibility v ON v.asin = b.asin

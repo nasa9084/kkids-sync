@@ -105,6 +105,9 @@ func (s *Store) ApplySnapshot(ctx context.Context, snap LibrarySnapshot) (Snapsh
 	if err := s.assignSeries(ctx, tx); err != nil {
 		return res, fmt.Errorf("assign series: %w", err)
 	}
+	if _, err := s.applyOrders(ctx, tx); err != nil {
+		return res, fmt.Errorf("apply series orders: %w", err)
+	}
 
 	mode := "全件"
 	if snap.Incremental {

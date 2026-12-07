@@ -142,6 +142,9 @@ func (s *Store) AddRule(ctx context.Context, r SeriesRule) (int, error) {
 			return 0, err
 		}
 	}
+	if _, err := s.applyOrders(ctx, tx); err != nil {
+		return 0, err
+	}
 	return len(matches), tx.Commit()
 }
 
@@ -189,6 +192,9 @@ func (s *Store) RenameSeries(ctx context.Context, id int64, name string) error {
 		if n, _ := res.RowsAffected(); n == 0 {
 			return ErrNotFound
 		}
+	}
+	if _, err := s.applyOrders(ctx, tx); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
@@ -263,6 +269,9 @@ func (s *Store) Reclassify(ctx context.Context) (int, error) {
 		if _, err := tx.ExecContext(ctx, `UPDATE books SET series_id = (SELECT id FROM series WHERE name = ?), series_index = ?, series_source = NULLIF(?, '') WHERE asin = ?`, c.name, c.vol, c.source, c.asin); err != nil {
 			return 0, err
 		}
+	}
+	if _, err := s.applyOrders(ctx, tx); err != nil {
+		return 0, err
 	}
 	return len(todo), tx.Commit()
 }

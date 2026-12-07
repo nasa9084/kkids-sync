@@ -30,6 +30,8 @@ type AdminStore interface {
 	DeleteRule(ctx context.Context, id int64) error
 	RenameSeries(ctx context.Context, id int64, name string) error
 	Reclassify(ctx context.Context) (int, error)
+	SeriesOrders(ctx context.Context) ([]store.SeriesOrder, error)
+	SetSeriesOrder(ctx context.Context, series string, lines []string) (int, error)
 }
 
 type filterLink struct {
@@ -61,6 +63,9 @@ type adminData struct {
 	Previewed, Moved bool
 	Reclassified     bool
 	MovedCount       int
+	Orders           []store.SeriesOrder
+	OrderSaved       bool
+	OrderError       string
 }
 
 // AdminRoutes registers the admin pages on mux. Requests must already have
@@ -90,6 +95,7 @@ func (u *UI) AdminRoutes(mux *http.ServeMux, db AdminStore) {
 	mux.Handle("POST /admin/series/rules", guard(a.ruleAdd))
 	mux.Handle("POST /admin/series/rules/{id}/delete", guard(a.ruleDelete))
 	mux.Handle("POST /admin/series/reclassify", guard(a.reclassify))
+	mux.Handle("POST /admin/series/order", guard(a.seriesOrder))
 }
 
 type admin struct {
@@ -228,7 +234,17 @@ func (a *admin) series(w http.ResponseWriter, r *http.Request) {
 		a.ui.fail(w, err)
 		return
 	}
-	d := adminData{Title: "シリーズ", Nav: "series", Query: q, Member: m, Series: rows, Rules: rules}
+	orders, err := a.db.SeriesOrders(r.Context())
+	if err != nil {
+		a.ui.fail(w, err)
+		return
+	}
+	d := adminData{Title: "シリーズ", Nav: "series", Query: q, Member: m, Series: rows, Rules: rules, Orders: orders}
+	if n := r.URL.Query().Get("ordered"); n != "" {
+		d.OrderSaved = true
+		d.MovedCount, _ = strconv.Atoi(n)
+	}
+	d.OrderError = r.URL.Query().Get("order_error")
 	if n := r.URL.Query().Get("reclassified"); n != "" {
 		d.Reclassified = true
 		d.MovedCount, _ = strconv.Atoi(n)
@@ -252,6 +268,10 @@ func (a *admin) ruleAdd(w http.ResponseWriter, r *http.Request) {
 			return false
 		}
 		if d.Rules, err = a.db.SeriesRules(r.Context()); err != nil {
+			a.ui.fail(w, err)
+			return false
+		}
+		if d.Orders, err = a.db.SeriesOrders(r.Context()); err != nil {
 			a.ui.fail(w, err)
 			return false
 		}
@@ -282,6 +302,17 @@ func (a *admin) ruleAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/admin/series?moved="+strconv.Itoa(n)+"#rules", http.StatusSeeOther)
+}
+
+// seriesOrder saves (or, with no lines, removes) the reading order of a series.
+func (a *admin) seriesOrder(w http.ResponseWriter, r *http.Request) {
+	lines := strings.Split(strings.ReplaceAll(r.FormValue("lines"), "\r\n", "\n"), "\n")
+	n, err := a.db.SetSeriesOrder(r.Context(), r.FormValue("series"), lines)
+	if err != nil {
+		http.Redirect(w, r, "/admin/series?order_error="+url.QueryEscape(err.Error())+"#orders", http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/admin/series?ordered="+strconv.Itoa(n)+"#orders", http.StatusSeeOther)
 }
 
 func (a *admin) reclassify(w http.ResponseWriter, r *http.Request) {
