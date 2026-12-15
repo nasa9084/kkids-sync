@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh pr merge:*)",
+      "Bash(gh api repos/nasa9084/kkids-sync/pulls/*/merge:*)"
+    ]
+  }
+}
