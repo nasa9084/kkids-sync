@@ -29,6 +29,8 @@ const (
 	FilterUnset   BookFilter = "unset"   // no setting of its own and no series default
 	FilterVisible BookFilter = "visible" // effectively visible
 	FilterHidden  BookFilter = "hidden"  // effectively hidden
+
+	FilterNoSeries BookFilter = "noseries" // in no series, whether never assigned or taken out by hand
 )
 
 // AdminBooks lists books for the admin page, newest first. It returns one
@@ -57,6 +59,8 @@ func (s *Store) adminBooks(ctx context.Context, filter BookFilter, query, asin s
 	case FilterHidden:
 		where = append(where, "COALESCE(v.visible, sr.default_visible, ?) = 0")
 		args = append(args, def)
+	case FilterNoSeries:
+		where = append(where, "b.series_id IS NULL")
 	}
 	if q := strings.TrimSpace(query); q != "" {
 		like := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q) + "%"

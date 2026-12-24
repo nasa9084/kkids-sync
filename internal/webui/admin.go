@@ -125,6 +125,7 @@ var filters = []struct {
 	{store.FilterAll, "すべて"},
 	{store.FilterVisible, "公開"},
 	{store.FilterHidden, "非公開"},
+	{store.FilterNoSeries, "シリーズなし"},
 }
 
 func adminURL(f store.BookFilter, q string, page int) string {
@@ -144,7 +145,7 @@ func (a *admin) books(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	f := store.BookFilter(r.URL.Query().Get("f"))
 	switch f {
-	case store.FilterAll, store.FilterUnset, store.FilterVisible, store.FilterHidden:
+	case store.FilterAll, store.FilterUnset, store.FilterVisible, store.FilterHidden, store.FilterNoSeries:
 	default:
 		f = store.FilterAll
 		if q == "" {
