@@ -110,6 +110,10 @@ func TestAdminPages(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "港町ミステリー 2") {
 		t.Fatalf("admin books: %d %s", rec.Code, rec.Body.String())
 	}
+	body := do(owner, "GET", "/admin/?f=noseries", nil).Body.String()
+	if !strings.Contains(body, `aria-current="true">シリーズなし</a>`) || strings.Contains(body, "港町ミステリー 2") {
+		t.Errorf("no-series filter: %s", body)
+	}
 	for _, p := range []string{"/admin/series", "/admin/jobs", "/admin/", "/admin/shelves", "/admin/shelves?s=add"} {
 		if rec := do(owner, "GET", p, nil); !strings.Contains(rec.Body.String(), "ほんだな dev") {
 			t.Errorf("%s: no version", p)

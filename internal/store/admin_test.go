@@ -21,6 +21,9 @@ func TestAdmin(t *testing.T) {
 	if len(unset) != 3 {
 		t.Errorf("unset = %d, want 3", len(unset))
 	}
+	if got, _ := s.AdminBooks(ctx, FilterNoSeries, "", 50, 0); len(got) != 1 || got[0].ASIN != "X" {
+		t.Errorf("no series = %+v, want X", got)
+	}
 	series, _ := s.SeriesList(ctx, "")
 	if len(series) != 1 || series[0].Books != 2 {
 		t.Fatalf("series = %+v", series)
@@ -57,6 +60,9 @@ func TestAdmin(t *testing.T) {
 	}
 	if b, _ := s.AdminBook(ctx, "S2"); b.SeriesID != 0 {
 		t.Errorf("S2 went back into a series: %+v", b)
+	}
+	if got, _ := s.AdminBooks(ctx, FilterNoSeries, "港町", 50, 0); len(got) != 1 || got[0].ASIN != "S2" {
+		t.Errorf("no series matching 港町 = %+v, want S2", got)
 	}
 	if err := s.SetBookSeries(ctx, "X", "別シリーズ", 3); err != nil {
 		t.Fatal(err)
