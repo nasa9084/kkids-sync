@@ -11,7 +11,7 @@
     {{template "status" .}}
     {{if askFinished .}}<span class="sub">本棚に入れてから2か月たちました。読み終わりましたか?</span>{{end}}
   </div>
-  <button class="shelf-btn quiet" hx-post="/books/{{.ASIN}}/unshelf" hx-target="#book-{{.ASIN}}" hx-swap="delete" aria-label="{{short .Title}} を読み終えたので外す">読み終えた</button>
+  <button class="shelf-btn quiet" hx-post="/books/{{.ASIN}}/unshelf" hx-target="#book-{{.ASIN}}" hx-swap="delete" aria-label="{{short .Title}} を本棚から外す">本棚から<br>外す</button>
 </div>
 {{else}}
 <p class="note">まだ本がありません。「さがす」から本棚に入れてください。</p>
